@@ -1,69 +1,75 @@
 
 import pandas as pd
+import numpy as np
 
-from recommenders.models.tfidf.tfidf_utils import (
-    TfidfRecommender
-)
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 # Chargement des données
 df = pd.read_csv("recommendation/data/artworks_clean.csv")
 
-# Initialisation
-model = TfidfRecommender(
-    id_col="id",
-    tokenization_method="none"
-)
+# Identifiant de l'œuvre recherchée
+query_id = 7941
 
-# Colonnes utilisées pour le TF-IDF
+# Colonnes textuelles pertinentes
 cols_to_clean = [
     "Title",
-    "Artwork ID",
     "Name",
     "Date",
-    "Classification",
-    "Height (cm)",
-    "Width (cm)",
-    "Depth (cm)"
+    "Classification"
 ]
 
-# Conversion en chaînes de caractères
+# Nettoyage des données
 df[cols_to_clean] = df[cols_to_clean].fillna("").astype(str)
 
-# Nettoyage des textes
-df_clean = model.clean_dataframe(
-    df,
-    cols_to_clean=cols_to_clean
-)
+# Construction d'un texte par œuvre
+df["cleaned_text"] = df[cols_to_clean].agg(" ".join, axis=1)
 
 # Vectorisation TF-IDF
-tfidf, tokens = model.tokenize_text(
-    df_clean,
-    text_col="cleaned_text"
+vectorizer = TfidfVectorizer(
+    max_features=50000,
+    min_df=2,
+    dtype=np.float32
 )
 
-# Entraînement
-model.fit(tfidf, tokens)
+tfidf_matrix = vectorizer.fit_transform(df["cleaned_text"])
 
-# Vérification
-print("Nombre de lignes :", len(df))
-print("Nombre de tokens :", len(tokens))
+print("Dimensions de la matrice :", tfidf_matrix.shape)
+print("Nombre de valeurs non nulles :", tfidf_matrix.nnz)
+print("Matrice creuse :", tfidf_matrix)
 
-# Génération des recommandations
-model.recommend_top_k_items(
-    df_clean,
-    k=10
-)
+# Recherche de l'œuvre
+query_indices = np.flatnonzero(df["id"].to_numpy() == query_id)
 
-print("Recommandations générées :")
-print(model.top_k_recommendations.head())
+if len(query_indices) == 0:
+    raise ValueError(f"Œuvre {query_id} introuvable")
 
-# Récupération des recommandations pour une œuvre
-recommendations = model.get_top_k_recommendations(
-    metadata=df,
-    query_id=7941,
-    cols_to_keep=["Title", "Name", "Date", "Classification"],
-    verbose=False
-)
+query_index = query_indices[0]
 
-print("\nRésultats :")
-print(recommendations.data)
+# Calcul des similarités avec UNE seule œuvre
+similarities = (tfidf_matrix[query_index] @ tfidf_matrix.T).toarray().ravel()
+
+# Exclure l'œuvre elle-même
+similarities[query_index] = -1
+
+# Récupérer les 10 meilleures recommandations
+k = 10
+
+top_indices = np.argpartition(
+    similarities,
+    -k
+)[-k:]
+
+top_indices = top_indices[np.argsort(similarities[top_indices])[::-1]]
+
+# Construire le résultat
+recommendations = df.iloc[top_indices][
+    ["id", "Title", "Name", "Date", "Classification"]
+].copy()
+
+recommendations["similarity"] = similarities[top_indices]
+
+print("\nŒuvre recherchée :")
+print(df.iloc[query_index][["Title", "Name", "Date"]])
+
+print("\nŒuvres recommandées :")
+print(recommendations.to_string(index=False))
