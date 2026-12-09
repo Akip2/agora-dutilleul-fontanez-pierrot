@@ -5,17 +5,18 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 # Chargement des données
-df = pd.read_csv("recommendation/data/artworks_clean.csv")
+df = pd.read_csv("recommendation/data/artworks_descriptions.csv")
 
 # Identifiant de l'œuvre recherchée
-query_id = 7941
+query_id_tab = [7941, 7993, 8146, 13178, 13178, 13178, 13178, 13178, 13178]
 
 # Colonnes textuelles pertinentes
 cols_to_clean = [
     "Title",
     "Name",
     "Date",
-    "Classification"
+    "Classification",
+    "Description"
 ]
 
 # Nettoyage des données
@@ -38,38 +39,39 @@ print("Nombre de valeurs non nulles :", tfidf_matrix.nnz)
 print("Matrice creuse :", tfidf_matrix)
 
 # Recherche de l'œuvre
-query_indices = np.flatnonzero(df["id"].to_numpy() == query_id)
+for i in range (len(query_id_tab)):
+    query_indices = np.flatnonzero(df["id"].to_numpy() == query_id_tab[i])
 
-if len(query_indices) == 0:
-    raise ValueError(f"Œuvre {query_id} introuvable")
+    if len(query_indices) == 0:
+        raise ValueError(f"Œuvre {query_id_tab[i]} introuvable")
 
-query_index = query_indices[0]
+    query_index = query_indices[0]
 
-# Calcul des similarités avec UNE seule œuvre
-similarities = (tfidf_matrix[query_index] @ tfidf_matrix.T).toarray().ravel()
+    # Calcul des similarités avec UNE seule œuvre
+    similarities = (tfidf_matrix[query_index] @ tfidf_matrix.T).toarray().ravel()
 
-# Exclure l'œuvre elle-même
-similarities[query_index] = -1
+    # Exclure l'œuvre elle-même
+    similarities[query_index] = -1
 
-# Récupérer les 10 meilleures recommandations
-k = 10
+    # Récupérer les 10 meilleures recommandations
+    k = 10
 
-top_indices = np.argpartition(
-    similarities,
-    -k
-)[-k:]
+    top_indices = np.argpartition(
+        similarities,
+        -k
+    )[-k:]
 
-top_indices = top_indices[np.argsort(similarities[top_indices])[::-1]]
+    top_indices = top_indices[np.argsort(similarities[top_indices])[::-1]]
 
-# Construire le résultat
-recommendations = df.iloc[top_indices][
-    ["id", "Title", "Name", "Date", "Classification"]
-].copy()
+    # Construire le résultat
+    recommendations = df.iloc[top_indices][
+        ["id", "Title", "Name", "Date", "Classification"]
+    ].copy()
 
-recommendations["similarity"] = similarities[top_indices]
+    recommendations["similarity"] = similarities[top_indices]
 
-print("\nŒuvre recherchée :")
-print(df.iloc[query_index][["Title", "Name", "Date"]])
+    print("\nŒuvre recherchée :")
+    print(df.iloc[query_index][["Title", "Name", "Date"]])
 
-print("\nŒuvres recommandées :")
-print(recommendations.to_string(index=False))
+    print("\nŒuvres recommandées :")
+    print(recommendations.to_string(index=False))
