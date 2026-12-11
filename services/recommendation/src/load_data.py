@@ -16,8 +16,8 @@ df.to_csv("full.csv", encoding='utf-8')
 df = df.drop_duplicates(subset=["Title", "Artist ID"], keep="first")
 
 columns = [
-    "Title", "Artwork ID", "Name", "Date",
-    "Classification", "Height (cm)", "Width (cm)", "Depth (cm)",
+  "Title", "Artwork ID", "Name", "Date",
+  "Classification", "Height (cm)", "Width (cm)", "Depth (cm)",
 ]
 
 excluded_classifications = ["(not assigned)", "Mies van der Rohe Archive", "Audio", "Software", "Work on Paper", "Ephemera", "Frank Lloyd Wright Archive", "Illustrated Book", "Periodical", "Media", "Film", "Video", "Design", "Installation", "Multiple", "Architecture", "Print"]
